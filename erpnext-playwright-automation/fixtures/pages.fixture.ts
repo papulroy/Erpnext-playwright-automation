@@ -31,20 +31,12 @@ type PageFixtures = {
 export type TestFixtures = PageFixtures & AuthFixtures & ApiInternalFixtures;
 
 export const test = base.extend<TestFixtures>({
-  // Page objects — one fresh object per test, bound to that test's page.
-  // Create a login page object for this test.
   loginPage: async ({ page }, use) => use(new LoginPage(page)),
-  // Create a desk page object for this test.
   deskPage: async ({ page }, use) => use(new DeskPage(page)),
-  // Create a customer page object for this test.
   customerPage: async ({ page }, use) => use(new CustomerPage(page)),
-  // Create a sales order page object for this test.
   salesOrderPage: async ({ page }, use) => use(new SalesOrderPage(page)),
-  // Create a sales invoice page object for this test.
   salesInvoicePage: async ({ page }, use) => use(new SalesInvoicePage(page)),
 
-  // Auth (authenticatedPage / loggedInDesk) and API (apiContext / apiToken /
-  // apiHeaders) fixtures — see their files for lifecycle details.
   ...authFixtures,
   ...apiFixtures,
 });

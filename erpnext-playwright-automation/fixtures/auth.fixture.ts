@@ -26,19 +26,13 @@ export type AuthFixtures = {
 
 export const authFixtures: Fixtures<AuthFixtures, {}, PlaywrightTestArgs> = {
   authenticatedPage: async ({ page }, use, testInfo) => {
-    // ---- setup: login -------------------------------------------------
-    // Create the login page object for this test.
     const loginPage = new LoginPage(page);
-    // Sign in and verify the desk is available.
     await loginPage.gotoDesk();
     await loginPage.expectLoggedIn();
 
-    // ---- test runs here ----------------------------------------------
     await use(page);
 
-    // ---- teardown: logout (never fails the test) ----------------------
     try {
-      // Clear the test session after the test completes.
       await loginPage.logout();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -48,9 +42,6 @@ export const authFixtures: Fixtures<AuthFixtures, {}, PlaywrightTestArgs> = {
   },
 
   loggedInDesk: async ({ authenticatedPage }, use) => {
-    // Object of the class is created here in the fixture and injected;
-    // tests never write `new DeskPage(page)` themselves.
-    // Create the desk page object on the authenticated page.
     await use(new DeskPage(authenticatedPage));
   },
 };

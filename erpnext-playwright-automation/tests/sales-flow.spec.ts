@@ -18,28 +18,23 @@ test.describe('Sales order to invoice flow', () => {
     salesInvoicePage,
     page,
   }) => {
-    // Open the first existing Sales Order.
     await test.step('open first sales order from the list', async () => {
       const label = await salesOrderPage.openFirstOrder();
       expect(label.length).toBeGreaterThan(0);
     });
 
-    // Verify that the order has a workflow status.
     await test.step('order carries a workflow status', async () => {
       const status = await salesOrderPage.statusText();
       expect(status).toMatch(/draft|to deliver|to bill|completed|closed|cancelled|on hold/i);
     });
 
-    // Verify that the order form contains its grand total.
     await test.step('grand total is present on the order form', async () => {
       await expect(page.getByText(/grand total/i).first()).toBeVisible();
     });
 
-    // Open the Sales Invoice list and verify it loads.
     await test.step('sales invoice list loads (payment status lives here)', async () => {
       await salesInvoicePage.expectListLoaded();
     });
-    // Confirm that the authenticated desk fixture is available.
     expect(loggedInDesk).toBeTruthy();
   });
 
@@ -53,7 +48,6 @@ test.describe('Sales order to invoice flow', () => {
       // 1) create customer + item, 2) sales order qty x rate, submit,
       // 3) create sales invoice from order, assert grand total matches,
       // 4) record payment entry, assert invoice status becomes Paid.
-      // The fixme test intentionally verifies that read-only mode is enabled.
       expect(readOnly).toBe(false);
     },
   );

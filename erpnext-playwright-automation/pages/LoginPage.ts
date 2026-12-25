@@ -12,26 +12,23 @@ import { expect, type Page } from '@playwright/test';
 export class LoginPage {
   constructor(private readonly page: Page) {}
 
+  /** Open the desk, reusing an existing session or authenticating with credentials/demo login. */
   async gotoDesk(): Promise<void> {
-    // Attempt to open the ERPNext desk.
     await this.page.goto('/app/home');
-    // Return immediately when an existing session is already authenticated.
-    if (!this.page.url().includes('/login')) return; // already logged in
+    // An existing authenticated session can open the desk without another login.
+    if (!this.page.url().includes('/login')) return;
 
-    // Read form-login credentials from supported environment variables.
     const user = process.env.ERP_USER ?? process.env.ERP_USERNAME;
     const pass = process.env.ERP_PASS ?? process.env.ERP_PASSWORD;
+    // Prefer the classic login form when both credentials are available.
     if (user && pass) {
-      // Enter credentials into the classic login form.
       await this.page.locator('#login_email').fill(user);
       await this.page.locator('#login_password').fill(pass);
-      // Submit the login form.
       await this.page.getByRole('button', { name: /^login$/i }).click();
     } else {
-      // Use the demo auto-login endpoint when credentials are not set.
+      // Without credentials, use the demo site's auto-login endpoint.
       await this.page.goto('/api/method/erpnext_demo.erpnext_demo.auth.login_demo');
     }
-    // Wait for navigation to the authenticated desk.
     await this.page.waitForURL(/\/app(\/|$)/, { timeout: 45_000 });
   }
 
@@ -41,24 +38,17 @@ export class LoginPage {
    * a logout failure must never fail an otherwise-passing test.
    */
   async logout(): Promise<void> {
-    // End the server-side session.
     await this.page.request.get('/api/method/logout', { timeout: 15_000 }).catch(() => undefined);
-    // Clear browser-side session state.
-    await this.page
-      .evaluate(() => {
+    await this.page.evaluate(() => {
         window.localStorage.clear();
         window.sessionStorage.clear();
-      })
-      .catch(() => undefined); // page may already be on about:blank / closed
-    // Remove authentication cookies from the browser context.
+      }).catch(() => undefined); // page may already be on about:blank / closed
     await this.page.context().clearCookies();
   }
 
+  /** Verify that the browser is on an authenticated ERPNext desk route. */
   async expectLoggedIn(): Promise<void> {
-    // Confirm that the browser is on an ERPNext app route.
     await expect(this.page).toHaveURL(/\/app(\/|$)/);
-    // Frappe desk shell: top navbar is present on every desk page.
-    // Confirm that the desk navigation bar is visible.
     await expect(this.page.locator('header.navbar, .navbar').first()).toBeVisible();
   }
 }

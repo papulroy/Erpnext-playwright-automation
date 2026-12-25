@@ -45,8 +45,8 @@ export type ApiFixtures = {
   apiHeaders: Record<string, string>;
 };
 
-/** Internal bundle so apiContext/apiToken/apiHeaders share ONE auth per test. */
-type ApiAuth = {
+/** Authentication state shared by the API fixtures for one test. */
+type ApiAuthentication = {
   context: APIRequestContext;
   token: string;
   headers: Record<string, string>;
@@ -54,31 +54,24 @@ type ApiAuth = {
 };
 
 /** ApiFixtures plus the internal bundle fixture they derive from. */
-export type ApiInternalFixtures = ApiFixtures & { apiAuth: ApiAuth };
+export type ApiInternalFixtures = ApiFixtures & { apiAuth: ApiAuthentication };
 
 const baseURL = process.env.BASE_URL ?? 'https://erpnext-demo.frappe.cloud';
 
-async function authenticate(): Promise<ApiAuth> {
-  // Read API key and user credentials from the environment.
-  const apiKey = process.env.ERP_API_KEY;
-  const apiSecret = process.env.ERP_API_SECRET;
+async function createTokenAuthentication(apiKey: string, apiSecret: string,): Promise<ApiAuthentication> {
+  const token = `token ${apiKey}:${apiSecret}`;
+  const headers = { Authorization: token };
+  const context = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: headers });
+  return { context, token, headers, sessionBased: false };
+}
+
+async function createSessionAuthentication(): Promise<ApiAuthentication> {
   const user = process.env.ERP_USER ?? process.env.ERP_USERNAME;
   const pass = process.env.ERP_PASS ?? process.env.ERP_PASSWORD;
-
-  // 1) Token auth — stateless header on every request, no login call needed.
-  if (apiKey && apiSecret) {
-    // Build a token-authenticated request context.
-    const token = `token ${apiKey}:${apiSecret}`;
-    const headers = { Authorization: token };
-    const context = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: headers });
-    return { context, token, headers, sessionBased: false };
-  }
-
   const context = await playwrightRequest.newContext({ baseURL });
+
   try {
     if (user && pass) {
-      // 2) Login API — fresh session cookie for this test only.
-      // Submit the login API request with form credentials.
       const res = await context.post('/api/method/login', {
         form: { usr: user, pwd: pass },
         timeout: 60_000,
@@ -87,8 +80,6 @@ async function authenticate(): Promise<ApiAuth> {
         throw new Error(`Frappe login API failed for ERP_USER: HTTP ${res.status()}`);
       }
     } else {
-      // 3) Demo auto-login — establishes the sample-company session cookie.
-      // Use the demo auto-login endpoint for a fresh session.
       await context.get('/api/method/erpnext_demo.erpnext_demo.auth.login_demo', {
         timeout: 60_000,
         maxRedirects: 0,
@@ -99,26 +90,31 @@ async function authenticate(): Promise<ApiAuth> {
     throw error;
   }
 
-  // Read the session cookie and expose it as a reusable auth token.
   const { cookies } = await context.storageState();
   const sid = cookies.find((cookie) => cookie.name === 'sid')?.value;
   const token = sid ? `sid=${sid}` : 'session-cookie';
   return { context, token, headers: sid ? { Cookie: token } : {}, sessionBased: true };
 }
 
+async function createApiAuthentication(): Promise<ApiAuthentication> {
+  const apiKey = process.env.ERP_API_KEY;
+  const apiSecret = process.env.ERP_API_SECRET;
+
+  if (apiKey && apiSecret) {
+    return createTokenAuthentication(apiKey, apiSecret);
+  }
+
+  return createSessionAuthentication();
+}
+
 export const apiFixtures: Fixtures<ApiInternalFixtures> = {
   apiAuth: async ({}, use, testInfo) => {
-    // ---- setup: brand-new auth for THIS test method -------------------
-    // Authenticate a fresh API context for this test.
-    const auth = await authenticate();
+    const auth = await createApiAuthentication();
 
-    // ---- test runs here ----------------------------------------------
     await use(auth);
 
-    // ---- teardown: logout (session modes) + dispose (never fails) -----
     try {
       if (auth.sessionBased) {
-        // End the server-side session when session authentication was used.
         await auth.context.get('/api/method/logout', { timeout: 15_000 }).catch(() => undefined);
       }
     } catch (error) {
@@ -126,16 +122,12 @@ export const apiFixtures: Fixtures<ApiInternalFixtures> = {
       testInfo.annotations.push({ type: 'teardown-warning', description: `api logout failed: ${message}` });
       console.warn(`[api fixture] logout teardown failed (ignored): ${message}`);
     } finally {
-      // Always dispose the request context.
       await auth.context.dispose().catch(() => undefined);
     }
   },
 
-  // Expose the authenticated request context.
   apiContext: async ({ apiAuth }, use) => use(apiAuth.context),
-  // Expose the auth token for assertions.
   apiToken: async ({ apiAuth }, use) => use(apiAuth.token),
-  // Expose a copy of the authentication headers.
   apiHeaders: async ({ apiAuth }, use) => use({ ...apiAuth.headers }),
 };
 
