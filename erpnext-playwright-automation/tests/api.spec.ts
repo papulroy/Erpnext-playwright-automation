@@ -27,9 +27,9 @@ test.describe('Frappe REST API (read-only)', () => {
     const res = await apiContext.get('/api/resource/Customer?limit=1', { timeout: 60_000 });
     expect(res.ok()).toBeTruthy();
     const body = await res.json();
-    expect(Array.isArray(body)).toBeTruthy();
-    if (body.length > 0) {
-      expect(body[0]).toHaveProperty('name');
+    expect(Array.isArray(body.data)).toBeTruthy();
+    if (body.data.length > 0) {
+      expect(body.data[0]).toHaveProperty('name');
     }
   });
 
@@ -40,10 +40,10 @@ test.describe('Frappe REST API (read-only)', () => {
     );
     expect(res.ok()).toBeTruthy();
     const body = await res.json();
-    expect(Array.isArray(body)).toBeTruthy();
-    if (body.length > 0) {
-      expect(body[0]).toHaveProperty('status');
-      expect(typeof body[0].grand_total).toBe('number');
+    expect(Array.isArray(body.data)).toBeTruthy();
+    if (body.data.length > 0) {
+      expect(body.data[0]).toHaveProperty('status');
+      expect(typeof body.data[0].grand_total).toBe('number');
     }
   });
 });
