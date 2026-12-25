@@ -1,0 +1,19 @@
+{
+  "name": "erpnext-playwright-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright + TypeScript test automation portfolio for ERPNext ERP workflows",
+  "scripts": {
+    "test": "playwright test",
+    "test:readonly": "playwright test tests/smoke.spec.ts tests/api.spec.ts tests/negative.spec.ts",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
